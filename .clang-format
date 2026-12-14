@@ -1,0 +1,13 @@
+# Code style for this template. VS Code's C/C++ extension picks this file up automatically:
+# right-click > Format Document (Shift+Alt+F), or turn on "editor.formatOnSave".
+BasedOnStyle: Microsoft
+IndentWidth: 4
+ColumnLimit: 120
+PointerAlignment: Left
+AccessModifierOffset: -4
+BreakConstructorInitializers: BeforeComma
+PackConstructorInitializers: Never
+AllowShortFunctionsOnASingleLine: Empty
+AllowShortIfStatementsOnASingleLine: Never
+IncludeBlocks: Preserve
+SortIncludes: Never

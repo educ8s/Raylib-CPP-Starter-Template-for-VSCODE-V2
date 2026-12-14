@@ -1,7 +1,7 @@
 # Raylib-CPP Starter Template for VS Code
 
 ![Language](https://img.shields.io/badge/language-C%2B%2B-brightgreen)
-![Raylib](https://img.shields.io/badge/raylib-6.0-00d4aa)
+![Raylib](https://img.shields.io/badge/raylib-6.2-00d4aa)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-blue)
 ![Editor](https://img.shields.io/badge/editor-VS%20Code-007ACC)
 
@@ -21,13 +21,11 @@ A minimal C++ project scaffold for Visual Studio Code on Windows — includes a 
 
 ---
 
-## Get started in 3 steps
+## Get started in 2 steps
 
 **1.** Double-click `main.code-workspace` to open the project in VS Code.
 
-**2.** In the Explorer panel, navigate to the `src/` folder and open `main.cpp`.
-
-**3.** Press `F5` to compile and run.
+**2.** Press `F5` to compile and run. It doesn't matter which file is open: the game is always built as `game.exe`.
 
 ---
 
@@ -38,7 +36,7 @@ A minimal C++ project scaffold for Visual Studio Code on Windows — includes a 
 | 📁 | **Clean folder structure** | All source code lives in `src/` for clear organisation |
 | 🎱 | **Bouncing ball demo** | Ready-to-run example using raylib's core 2D drawing API |
 | ⚙️ | **VS Code tasks** | Pre-configured build tasks — no manual setup required |
-| ✅ | **Tested on Win 10/11** | Works with raylib 6.0 on both platforms out of the box |
+| ✅ | **Tested on Win 10/11** | Works with raylib 6.2 on both platforms out of the box |
 
 ---
 
@@ -65,8 +63,8 @@ int main()
         ball.Update();
 
         BeginDrawing();
-            ClearBackground(darkGreen);
-            ball.Draw();
+        ClearBackground(darkGreen);
+        ball.Draw();
         EndDrawing();
     }
 
