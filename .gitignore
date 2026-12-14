@@ -1,3 +1,4 @@
 *.exe
 *.dsym
-main
+game
+obj/

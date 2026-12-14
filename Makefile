@@ -69,7 +69,12 @@ ifeq ($(PLATFORM),PLATFORM_DESKTOP)
     # ifeq ($(UNAME),Msys) -> Windows
     ifeq ($(OS),Windows_NT)
         PLATFORM_OS=WINDOWS
+        EXT = .exe
         export PATH := $(COMPILER_PATH):$(PATH)
+        # Use the POSIX shell that ships with w64devkit so mkdir -p / rm -rf work
+        ifneq ($(wildcard $(COMPILER_PATH)/sh.exe),)
+            SHELL := $(COMPILER_PATH)/sh.exe
+        endif
     else
         UNAMEOS=$(shell uname)
         ifeq ($(UNAMEOS),Linux)
@@ -199,17 +204,15 @@ CFLAGS += -Wall -std=c++14 -D_DEFAULT_SOURCE -Wno-missing-braces
 ifeq ($(BUILD_MODE),DEBUG)
     CFLAGS += -g -O0
 else
-    CFLAGS += -s -O1
+    CFLAGS += -O1
 endif
+
+# Generate .d dependency files so that editing a header rebuilds the .cpp files that include it
+CFLAGS += -MMD -MP
 
 # Additional flags for compiler (if desired)
 #CFLAGS += -Wextra -Wmissing-prototypes -Wstrict-prototypes
 ifeq ($(PLATFORM),PLATFORM_DESKTOP)
-    ifeq ($(PLATFORM_OS),WINDOWS)
-        # resource file contains windows executable icon and properties
-        # -Wl,--subsystem,windows hides the console window
-        CFLAGS += $(RAYLIB_PATH)/src/raylib.rc.data
-    endif
     ifeq ($(PLATFORM_OS),LINUX)
         ifeq ($(RAYLIB_LIBTYPE),STATIC)
             CFLAGS += -D_DEFAULT_SOURCE
@@ -360,62 +363,62 @@ ifeq ($(PLATFORM),PLATFORM_WEB)
     LDLIBS = $(RAYLIB_RELEASE_PATH)/libraylib.bc
 endif
 
+# Extra flags used only when linking
+ifneq ($(BUILD_MODE),DEBUG)
+    # Strip symbols from release builds
+    LDFLAGS += -s
+endif
+ifeq ($(PLATFORM),PLATFORM_DESKTOP)
+    ifeq ($(PLATFORM_OS),WINDOWS)
+        # Resource file containing the Windows executable icon and properties
+        LDFLAGS += $(RAYLIB_PATH)/src/raylib.rc.data
+        # Link the C/C++ runtime statically, so the .exe runs without extra DLLs
+        LDFLAGS += -static
+        ifneq ($(BUILD_MODE),DEBUG)
+            # Release builds are GUI apps: no console window
+            # (debug builds keep the console so TraceLog/printf output is visible)
+            LDFLAGS += -mwindows
+        endif
+    endif
+endif
+
 # Define a recursive wildcard function
 rwildcard=$(foreach d,$(wildcard $1*),$(call rwildcard,$d/,$2) $(filter $(subst *,%,$2),$d))
 
-# Define all source files required
+# Every .cpp file under src/ (including subfolders) is compiled to its own object file.
+# Debug and release objects live in separate folders, so switching modes does not mix flags.
 SRC_DIR = src
-OBJ_DIR = obj
+OBJ_DIR = obj/$(BUILD_MODE)
+SRCS = $(call rwildcard,$(SRC_DIR)/,*.cpp)
+OBJS = $(patsubst $(SRC_DIR)/%.cpp,$(OBJ_DIR)/%.o,$(SRCS))
+DEPS = $(OBJS:.o=.d)
 
-# Define all object files from source files
-SRC = $(call rwildcard, *.c, *.h)
-#OBJS = $(SRC:$(SRC_DIR)/%.c=$(OBJ_DIR)/%.o)
-OBJS ?= main.c
+TARGET = $(PROJECT_NAME)$(EXT)
 
-# For Android platform we call a custom Makefile.Android
-ifeq ($(PLATFORM),PLATFORM_ANDROID)
-    MAKEFILE_PARAMS = -f Makefile.Android 
-    export PROJECT_NAME
-    export SRC_DIR
-else
-    MAKEFILE_PARAMS = $(PROJECT_NAME)
-endif
+# Marker file that changes whenever BUILD_MODE changes, forcing a relink,
+# so the executable always matches the mode that was asked for
+MODE_STAMP = obj/.build_mode_$(BUILD_MODE)
 
 # Default target entry
-# NOTE: We call this Makefile target or Makefile.Android target
-all:
-	$(MAKE) $(MAKEFILE_PARAMS)
+all: $(TARGET)
 
-# Project target defined by PROJECT_NAME
-$(PROJECT_NAME): $(OBJS)
-	$(CC) -o $(PROJECT_NAME)$(EXT) $(OBJS) $(CFLAGS) $(INCLUDE_PATHS) $(LDFLAGS) $(LDLIBS) -D$(PLATFORM)
+# Link: only re-runs when an object file changed or the build mode switched
+$(TARGET): $(OBJS) $(MODE_STAMP)
+	$(CC) -o $@ $(OBJS) $(CFLAGS) $(INCLUDE_PATHS) $(LDFLAGS) $(LDLIBS) -D$(PLATFORM)
 
-# Compile source files
-# NOTE: This pattern will compile every module defined on $(OBJS)
-#%.o: %.c
-$(OBJ_DIR)/%.o: $(SRC_DIR)/%.c
+# Compile: only re-runs for .cpp files that changed (or whose headers changed)
+$(OBJ_DIR)/%.o: $(SRC_DIR)/%.cpp
+	@mkdir -p $(@D)
 	$(CC) -c $< -o $@ $(CFLAGS) $(INCLUDE_PATHS) -D$(PLATFORM)
+
+$(MODE_STAMP):
+	@mkdir -p obj
+	@rm -f obj/.build_mode_*
+	@touch $@
+
+-include $(DEPS)
 
 # Clean everything
 clean:
-ifeq ($(PLATFORM),PLATFORM_DESKTOP)
-    ifeq ($(PLATFORM_OS),WINDOWS)
-		del *.o *.exe /s
-    endif
-    ifeq ($(PLATFORM_OS),LINUX)
-	find -type f -executable | xargs file -i | grep -E 'x-object|x-archive|x-sharedlib|x-executable' | rev | cut -d ':' -f 2- | rev | xargs rm -fv
-    endif
-    ifeq ($(PLATFORM_OS),OSX)
-		find . -type f -perm +ugo+x -delete
-		rm -f *.o
-    endif
-endif
-ifeq ($(PLATFORM),PLATFORM_RPI)
-	find . -type f -executable -delete
-	rm -fv *.o
-endif
-ifeq ($(PLATFORM),PLATFORM_WEB)
-	del *.o *.html *.js
-endif
+	rm -rf obj $(TARGET)
 	@echo Cleaning done
-
